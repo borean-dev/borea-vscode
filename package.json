@@ -1,0 +1,53 @@
+{
+  "name": "borea-inline-guard",
+  "displayName": "Borea Inline Guard",
+  "description": "Catch public cloud access, blocking SQL migrations and exposed credentials in VS Code and Cursor. Scans run locally.",
+  "version": "1.0.0",
+  "publisher": "borean-dev",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/borean-dev/borea-vscode.git" },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Linters", "Other"],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:yaml", "onLanguage:github-actions-workflow", "onLanguage:terraform", "onLanguage:hcl",
+    "onLanguage:sql", "onLanguage:json", "onLanguage:jsonc", "onLanguage:nginx", "onLanguage:dotenv",
+    "onLanguage:pem", "onLanguage:cron", "onLanguage:crontab", "onLanguage:plaintext",
+    "onCommand:borea.scanWorkspace", "onCommand:borea.scanCurrentFile", "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "borea.scanWorkspace", "category": "Borea", "title": "Scan Workspace" },
+      { "command": "borea.scanCurrentFile", "category": "Borea", "title": "Scan Current File" }
+    ],
+    "configuration": {
+      "title": "Borea",
+      "properties": {
+        "borea.enabled": {
+          "type": "boolean", "default": true,
+          "description": "Run Borea scans and show findings in Problems."
+        },
+        "borea.minSeverity": {
+          "type": "string", "enum": ["low", "medium", "high", "critical"], "default": "low",
+          "description": "Show findings at or above this severity."
+        },
+        "borea.disabledEngines": {
+          "type": "array", "default": [], "uniqueItems": true,
+          "items": { "type": "string", "enum": ["GHALint", "SGBrake", "S3Guard", "IAMLeast", "PlanBrake", "KubeGate", "RBACLint", "DDLWatch", "MCPGuard", "NginxSec", "CronLint", "CertLint", "EnvGuard"] },
+          "description": "Skip findings from these engines."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "bun run build",
+    "build": "bun build.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit --strict --target es2022 --module preserve --allowImportingTsExtensions --skipLibCheck src/extension.ts"
+  },
+  "devDependencies": {
+    "@types/node": "18.19.76",
+    "@types/vscode": "1.85.0",
+    "typescript": "5.8.3"
+  }
+}

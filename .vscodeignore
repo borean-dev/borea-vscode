@@ -1,0 +1,9 @@
+.git/**
+.gitignore
+.vscodeignore
+node_modules/**
+src/**
+test/**
+build.ts
+bun.lock
+*.vsix
