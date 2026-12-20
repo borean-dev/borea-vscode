@@ -1,59 +1,70 @@
 # Borea Inline Guard
 
-Catch a Terraform plan that deletes a database before it creates the replacement. Borea marks the `actions` line in VS Code and Cursor so you can check the backup before you apply the plan.
+Borea checks infrastructure, database migrations, application settings and dependencies in VS Code and Cursor. Scans run locally. Version 2.0.0 uses the same 27-engine core and 389-rule catalog as the Borea CLI. The editor runs the 25 static engines; SpecDiff and ProtoDiff are for comparing revisions in the CLI.
 
-## Run a scan
+## Scan and review
 
-Open a supported file. Borea checks it on open, on save and 150 ms after your last edit. Open **Problems** to see the rule, risk and suggested fix. Select a rule ID to open the tool's website in your browser.
+Borea checks supported files when you open or save them and shortly after you edit them. Open **Problems** to see findings or hover over a marked line for the rule, severity, fix guidance, CWE when available, and documentation.
 
-- **Borea: Scan Current File** checks the active editor, including unsaved edits.
-- **Borea: Scan Workspace** checks matching local files, including closed files. It skips `.git`, `node_modules`, `build`, `dist` and `.next` directories during file search. The status bar shows the finding count. Select it to scan again.
+- **Borea: Scan Current File** checks the active editor, including unsaved changes.
+- **Borea: Scan Workspace** also checks closed files. It skips `.git`, `node_modules`, `build`, `dist` and `.next` directories. The status bar shows the active finding count. Select it to scan again.
+- **Borea: Fix Current File** applies available core fixes to the active editor. Review the changes before saving.
+- **Borea: Show Rule Catalog** lists all 389 rules and opens the selected rule's engine documentation.
 
-Try `server_tokens on;` in `nginx.conf`. Use **Quick Fix** on the marked line to set `server_tokens off;`. Borea also offers `CREATE INDEX CONCURRENTLY` for PostgreSQL and `CRON_TZ=UTC` for cron jobs in the 02:00 hour. Run concurrent index builds outside a transaction. Check that your scheduler supports `CRON_TZ` and that UTC suits the following jobs too.
+On a finding, **Fix with Borea** is available when the core can fix the rule. **Ignore on this line** adds an inline waiver where the file format supports comments. For example, `# borea-ignore: NG007 -- reviewed` goes directly above an Nginx directive. Use project policy or a baseline in strict JSON and other formats without suitable comments.
 
-## File coverage
+## Files checked
 
-| Files | Engines | Examples |
-| --- | --- | --- |
-| `.github/workflows/*.yml`, `.github/workflows/*.yaml` | GHALint | Mutable action tags, event data in shell scripts |
-| `*.tf` | SGBrake, S3Guard, IAMLeast | Public SSH, public bucket access, wildcard permissions |
-| `*tfplan*.json` | PlanBrake | Destructive replacements, bulk deletes |
-| Kubernetes `.yaml` and `.yml` | KubeGate, RBACLint | Privileged pods, cluster-admin bindings |
-| `*.sql` | DDLWatch | Blocking index builds, table rewrites |
-| `mcp.json`, `*claude_desktop_config*.json` | MCPGuard | Unpinned package runners, hidden instructions |
-| `nginx*.conf` | NginxSec | Version disclosure, obsolete TLS protocols |
-| `crontab`, `*cron*` | CronLint | Missing calendar dates, jobs skipped at clock changes |
-| `*.pem`, `*.crt` | CertLint | Private keys, expired PEM certificates |
-| `.env.example`, `.env.template` | EnvGuard | Credential patterns in sample values |
+| Files | Checks |
+| --- | --- |
+| Terraform, CloudFormation, IAM policy JSON, Terraform plans | Network access, bucket policy, permissions, destructive changes |
+| GitHub Actions, Kubernetes YAML, Dockerfiles | Workflow configuration, workloads, RBAC, network policy |
+| SQL and PostgreSQL config | Blocking migrations, roles, authentication |
+| MCP config, tools, prompts and application code | MCP, LLM and webhook configuration |
+| Nginx, header files, OAuth client config and JWT config | HTTP security headers, CORS, OAuth and JWT settings |
+| HTML, SBOMs and dependency lockfiles | Subresource integrity, reported vulnerabilities and licenses |
+| Certificates, DNS zones, cron, timers and dotenv | Certificate issues, mail authentication, schedules and exposed secrets |
 
-## Settings
+File contents determine routing where the extension alone is not enough. A clean scan does not verify deployed permissions, database behavior or dependency health.
+
+## Settings and project policy
 
 ```json
 {
   "borea.enabled": true,
   "borea.minSeverity": "low",
-  "borea.disabledEngines": []
+  "borea.disabledEngines": [],
+  "borea.useProjectConfig": true
 }
 ```
 
-Set `borea.minSeverity` to `low`, `medium`, `high` or `critical`. Low findings appear as information, medium as warnings, and high and critical as errors. To skip engines, use their names from the table, for example `["CronLint", "DDLWatch"]`.
+Choose `info`, `low`, `medium`, `high` or `critical` as the minimum severity. Engine names come from the rule catalog. Editor exclusions are added to project exclusions.
 
-## Privacy and limits
+Borea reads `.borea.toml` or `.borea.json` at each workspace folder root. TOML takes precedence when both are valid. For example:
 
-Scans run locally with no network calls, telemetry or external runtime packages. Diagnostics use fixed rule text rather than source values. The editor loads file contents into memory. Borea never runs the commands it reads.
+```toml
+only = ["DDLWatch", "PGSec"]
+exclude_engines = ["PGSec"]
+disable_rules = ["DDLWatch/DW009"]
+ignore_paths = ["fixtures/**"]
 
-The checks match patterns in individual files. They can miss values supplied by Terraform modules, templated YAML or included configs. JSON checks wait for valid JSON. A clean scan does not verify deployed permissions, backups or database lock behavior.
+[severity_overrides]
+"DDLWatch/DW001" = "high"
+```
+
+In JSON, use the same keys with arrays and a `severity_overrides` object. A `.borea-baseline.json` file generated by the CLI suppresses matching fingerprints. Paths are relative to each workspace folder. Set `borea.useProjectConfig` to `false` to skip both project policy and the baseline.
 
 ## Build from source
-
-With Bun installed, run:
 
 ```sh
 bun install --frozen-lockfile
 bun run typecheck
-bun run build && bun test
+bun run build
+bun test
 ```
 
-The build writes `dist/extension.js`. To try it in VS Code, run `code --extensionDevelopmentPath="$PWD"` from the repository root. For a packaged build, choose **Extensions: Install from VSIX** in VS Code or Cursor.
+The vendored core is included in the repository and bundled into `dist/extension.js`. To update it from a sibling Borea CLI checkout, build the CLI first and run `bun run sync-core`. You can also pass a path to a built `core.js`.
+
+To try the build in VS Code, run `code --extensionDevelopmentPath="$PWD"`. To install a package, choose **Extensions: Install from VSIX** in VS Code or Cursor. No runtime packages or network access are required to scan files.
 
 [MIT license](LICENSE)

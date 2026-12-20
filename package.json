@@ -1,8 +1,8 @@
 {
   "name": "borea-inline-guard",
   "displayName": "Borea Inline Guard",
-  "description": "Catch public cloud access, blocking SQL migrations and exposed credentials in VS Code and Cursor. Scans run locally.",
-  "version": "1.0.0",
+  "description": "Local security checks for infrastructure, databases, application config and dependencies in VS Code and Cursor.",
+  "version": "2.0.0",
   "publisher": "borean-dev",
   "license": "MIT",
   "repository": {
@@ -18,22 +18,11 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onLanguage:yaml",
-    "onLanguage:github-actions-workflow",
-    "onLanguage:terraform",
-    "onLanguage:hcl",
-    "onLanguage:sql",
-    "onLanguage:json",
-    "onLanguage:jsonc",
-    "onLanguage:nginx",
-    "onLanguage:dotenv",
-    "onLanguage:pem",
-    "onLanguage:cron",
-    "onLanguage:crontab",
-    "onLanguage:plaintext",
+    "onStartupFinished",
     "onCommand:borea.scanWorkspace",
     "onCommand:borea.scanCurrentFile",
-    "onStartupFinished"
+    "onCommand:borea.fixCurrentFile",
+    "onCommand:borea.showRuleCatalog"
   ],
   "contributes": {
     "commands": [
@@ -46,19 +35,36 @@
         "command": "borea.scanCurrentFile",
         "category": "Borea",
         "title": "Scan Current File"
+      },
+      {
+        "command": "borea.fixCurrentFile",
+        "category": "Borea",
+        "title": "Fix Current File"
+      },
+      {
+        "command": "borea.showRuleCatalog",
+        "category": "Borea",
+        "title": "Show Rule Catalog"
       }
     ],
     "configuration": {
       "title": "Borea",
+      "scope": "resource",
       "properties": {
         "borea.enabled": {
           "type": "boolean",
           "default": true,
           "description": "Run Borea scans and show findings in Problems."
         },
+        "borea.useProjectConfig": {
+          "type": "boolean",
+          "default": true,
+          "description": "Read Borea project policy and baseline files from the workspace folder."
+        },
         "borea.minSeverity": {
           "type": "string",
           "enum": [
+            "info",
             "low",
             "medium",
             "high",
@@ -71,25 +77,8 @@
           "type": "array",
           "default": [],
           "uniqueItems": true,
-          "items": {
-            "type": "string",
-            "enum": [
-              "GHALint",
-              "SGBrake",
-              "S3Guard",
-              "IAMLeast",
-              "PlanBrake",
-              "KubeGate",
-              "RBACLint",
-              "DDLWatch",
-              "MCPGuard",
-              "NginxSec",
-              "CronLint",
-              "CertLint",
-              "EnvGuard"
-            ]
-          },
-          "description": "Skip findings from these engines."
+          "items": { "type": "string" },
+          "description": "Skip these engines by name. Use Borea: Show Rule Catalog to find engine names."
         }
       }
     }
@@ -97,6 +86,7 @@
   "scripts": {
     "vscode:prepublish": "bun run build",
     "build": "bun build.ts",
+    "sync-core": "bun scripts/sync-core.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit --strict --target es2022 --module preserve --allowImportingTsExtensions --skipLibCheck src/extension.ts"
   },

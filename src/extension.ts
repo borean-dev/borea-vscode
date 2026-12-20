@@ -1,6 +1,8 @@
 import * as vscode from 'vscode'
-import { detectorFor, workspacePattern, type Settings } from './analyzer.ts'
-import { diagnostics, QuickFixes } from './diagnostics.ts'
+import { autofix, shouldScan, workspacePattern, type Settings } from './analyzer.ts'
+import { diagnostics, hover, QuickFixes, replacement } from './diagnostics.ts'
+import { canonicalEngines, loadPolicy, policyPattern, type ProjectPolicy } from './project-config.ts'
+import { listRules } from './vendor/borea-core.js'
 
 export function activate(context: vscode.ExtensionContext) {
   const { workspace, window, languages, commands } = vscode
@@ -9,13 +11,29 @@ export function activate(context: vscode.ExtensionContext) {
   status.command = 'borea.scanWorkspace'
   status.tooltip = 'Borea: Scan Workspace'
   const timers = new Map<vscode.TextDocument, NodeJS.Timeout>()
-  const open = new Map<string, vscode.TextDocument>()
+  const open = new Set<string>()
   const decoder = new TextDecoder()
+  const watcher = workspace.createFileSystemWatcher(policyPattern)
+  let policies = new Map<string, ProjectPolicy>()
   let generation = 0
   let workspaceMode = false
   let scanning = false
   let total = 0
-  let settings: Settings
+
+  function scanContext(uri: vscode.Uri) {
+    const folder = workspace.getWorkspaceFolder(uri)
+    const path = folder ? workspace.asRelativePath(uri, false).replaceAll('\\', '/') : uri.path
+    const config = workspace.getConfiguration('borea', uri)
+    const policy = folder && config.get('useProjectConfig', true) ? policies.get(folder.uri.toString()) : undefined
+    const settings: Settings = {
+      ...policy,
+      enabled: config.get('enabled', true) && !/^\.borea(?:-baseline)?\.(?:json|toml)$/.test(path),
+      minSeverity: config.get('minSeverity', 'low'),
+      exclude: [...policy?.exclude ?? [], ...canonicalEngines(config.get('disabledEngines', []))],
+      direct: false,
+    }
+    return { path, settings }
+  }
 
   function summary() {
     status.text = total ? `Borea: ${total} findings` : 'Borea: 0 issues'
@@ -36,14 +54,17 @@ export function activate(context: vscode.ExtensionContext) {
   function scanDocument(document: vscode.TextDocument) {
     cancel(document)
     const { uri } = document
-    if (!settings.enabled || uri.scheme !== 'file' || !detectorFor(uri.path)) return
-    open.set(uri.toString(), document)
-    publish(uri, diagnostics(uri.path, document.getText(), settings))
+    if (uri.scheme !== 'file') return
+    open.add(uri.toString())
+    const { path, settings } = scanContext(uri)
+    publish(uri, shouldScan(path, settings) ? diagnostics(path, document.getText(), settings) : [])
   }
 
   async function scanDisk(uri: vscode.Uri, run: number) {
     const key = uri.toString()
     if (open.has(key)) return
+    const { path, settings } = scanContext(uri)
+    if (!shouldScan(path, settings)) return
     let bytes: Uint8Array
     try {
       bytes = await workspace.fs.readFile(uri)
@@ -51,23 +72,23 @@ export function activate(context: vscode.ExtensionContext) {
       // A file can disappear between the workspace search and the read.
       return false
     }
-    if (run === generation && !open.has(key)) publish(uri, diagnostics(uri.path, decoder.decode(bytes), settings))
-    return true
+    if (run === generation && !open.has(key)) publish(uri, diagnostics(path, decoder.decode(bytes), settings))
   }
 
   async function refresh() {
     const run = ++generation
-    const config = workspace.getConfiguration('borea')
-    settings = {
-      enabled: config.get('enabled', true),
-      minSeverity: config.get('minSeverity', 'low'),
-      disabledEngines: config.get('disabledEngines', []),
-    }
+    const folders = workspace.workspaceFolders ?? []
+    const loaded = await Promise.all(folders.filter(folder => workspace.getConfiguration('borea', folder.uri).get('useProjectConfig', true))
+      .map(async ({ uri }) => [uri.toString(), await loadPolicy(uri)] as const))
+    if (run !== generation) return
+    policies = new Map(loaded)
     for (const document of timers.keys()) cancel(document)
     problems.clear()
     open.clear()
     total = 0
-    if (!settings.enabled) return status.hide()
+    scanning = false
+    if (!workspace.getConfiguration('borea').get('enabled', true) &&
+        !folders.some(folder => workspace.getConfiguration('borea', folder.uri).get('enabled', true))) return status.hide()
     summary()
     status.show()
     for (const document of workspace.textDocuments) scanDocument(document)
@@ -90,8 +111,14 @@ export function activate(context: vscode.ExtensionContext) {
     }
   }
 
-  context.subscriptions.push(problems, status,
-    languages.registerCodeActionsProvider({ scheme: 'file', pattern: workspacePattern }, new QuickFixes(), {
+  const selector = { scheme: 'file' }
+  context.subscriptions.push(problems, status, watcher,
+    watcher.onDidCreate(refresh), watcher.onDidChange(refresh), watcher.onDidDelete(refresh),
+    workspace.onDidChangeWorkspaceFolders(refresh),
+    languages.registerHoverProvider(selector, {
+      provideHover(document, position) { return hover(problems.get(document.uri) ?? [], position.line) },
+    }),
+    languages.registerCodeActionsProvider(selector, new QuickFixes(scanContext), {
       providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
     }),
     commands.registerCommand('borea.scanWorkspace', () => {
@@ -101,10 +128,27 @@ export function activate(context: vscode.ExtensionContext) {
     commands.registerCommand('borea.scanCurrentFile', () => {
       if (window.activeTextEditor) scanDocument(window.activeTextEditor.document)
     }),
+    commands.registerCommand('borea.fixCurrentFile', async () => {
+      const document = window.activeTextEditor?.document
+      if (!document || document.uri.scheme !== 'file') return
+      const { path, settings } = scanContext(document.uri)
+      const before = document.getText()
+      const fixed = autofix(path, before, settings)
+      if (fixed === undefined) return window.showInformationMessage('Borea found no applicable fixes.')
+      if (await workspace.applyEdit(replacement(document, before, fixed))) scanDocument(document)
+      else void window.showWarningMessage('Borea could not apply the fix.')
+    }),
+    commands.registerCommand('borea.showRuleCatalog', async () => {
+      const choice = await window.showQuickPick(listRules().map(rule => ({
+        label: `${rule.engine}/${rule.id}: ${rule.title}`,
+        description: rule.severity, detail: rule.summary, url: rule.url,
+      })), { placeHolder: 'Select a rule to open its documentation', matchOnDescription: true, matchOnDetail: true })
+      if (choice) await vscode.env.openExternal(vscode.Uri.parse(choice.url))
+    }),
     workspace.onDidOpenTextDocument(scanDocument),
     workspace.onDidSaveTextDocument(scanDocument),
     workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
-      if (!contentChanges.length || !open.has(document.uri.toString())) return
+      if (!contentChanges.length || document.uri.scheme !== 'file') return
       cancel(document)
       timers.set(document, setTimeout(() => scanDocument(document), 150))
     }),

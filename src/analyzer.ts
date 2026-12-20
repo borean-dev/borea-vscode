@@ -1,46 +1,42 @@
-import { levels, type Detector, type Finding, type Severity, type Tool } from './rules.ts'
-import { workflow, kubernetes } from './detectors/yaml.ts'
-import { terraform } from './detectors/terraform.ts'
-import { plan, manifest } from './detectors/json.ts'
-import { sql, nginx, cron, env, certificate } from './detectors/config.ts'
+import { classifyFile, explainRule, fixContent, isSuppressed, scanContent, severities, type Finding, type ScanOptions, type Severity } from './vendor/borea-core.js'
 
-export interface Settings {
+export interface Settings extends ScanOptions {
   enabled?: boolean
   minSeverity?: Severity
-  disabledEngines?: readonly Tool[]
+  ignores?: (path: string) => boolean
 }
 
-export const workspacePattern = '**/{*.tf,*.yml,*.yaml,*.sql,*.pem,*.crt,*tfplan*.json,mcp.json,*claude_desktop_config*.json,nginx*.conf,*[cC][rR][oO][nN]*,.env.example,.env.template}'
+const filePatterns = [
+  '*.tf', '*.json', '*.yml', '*.yaml', '*.sql', '*.conf', '*.nginx', '*.pem', '*.crt', '*.cer', '*.csr',
+  '*.html', '*.htm', '*.zone', '*.timer', '.env*', '*dockerfile*', '*cron*', '_headers', '*.headers',
+  '*.toml', '*.txt', '*.md', '*.csp', '*.cors', '*.jwt', '*.oauth', '*.proto', 'go.sum', 'cargo.lock',
+  'yarn.lock', 'poetry.lock', 'gemfile.lock', 'composer.lock', '*.[cm][jt]s', '*.[jt]s', '*.[jt]sx', '*.py', '*.go',
+]
+export const workspacePattern = `**/{${filePatterns.map(pattern => pattern.replace(/\[[a-z]+\]|[a-z]/g, part => {
+  const chars = part.startsWith('[') ? part.slice(1, -1) : part
+  return `[${chars}${chars.toUpperCase()}]`
+})).join(',')}}`
 
-export function detectorFor(path: string): Detector | undefined {
-  path = path.replaceAll('\\', '/')
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  if (/\.ya?ml$/.test(name)) return /(?:^|\/)\.github\/workflows\/[^/]+$/.test(path) ? workflow : kubernetes
-  if (name.endsWith('.tf')) return terraform
-  if (/tfplan.*\.json$/.test(name)) return plan
-  if (/^(?:mcp|.*claude_desktop_config.*)\.json$/.test(name)) return manifest
-  if (name.endsWith('.sql')) return sql
-  if (/^nginx.*\.conf$/.test(name)) return nginx
-  if (/\.(?:crt|pem)$/.test(name)) return certificate
-  if (/^\.env\.(example|template)$/.test(name)) return env
-  if (/cron/i.test(name)) return cron
+export function shouldScan(path: string, settings?: Settings): boolean {
+  return settings?.enabled !== false && !settings?.ignores?.(path)
 }
 
 export function analyze(path: string, text: string, settings: Settings = {}): Finding[] {
-  const detector = detectorFor(path)
-  if (!detector || settings.enabled === false) return []
-  const minimum = levels.indexOf(settings.minSeverity ?? 'low')
-  const findings: Finding[] = []
-  try {
-    detector(text, (tool, ruleId, line, severity, message, fix, column) => {
-      if (levels.indexOf(severity) >= minimum && !settings.disabledEngines?.includes(tool)) {
-        findings.push({ tool, ruleId, line, severity, message, fix, column })
-      }
-    })
-  } catch (error) {
-    // A partially typed JSON value can appear in the parser's error text.
-    if (error instanceof SyntaxError && (detector === plan || detector === manifest)) return []
-    throw error
-  }
-  return findings
+  if (!shouldScan(path, settings) || !classifyFile(path, text, settings).length) return []
+  const minimum = severities.indexOf(settings.minSeverity ?? 'low')
+  return scanContent(path, text, settings).findings.filter(finding =>
+    !isSuppressed(finding) && severities.indexOf(finding.severity) <= minimum)
+}
+
+export function autofix(path: string, text: string, settings: Settings = {}, engine?: string, ruleId?: string): string | undefined {
+  if (!shouldScan(path, settings)) return
+  if (engine && (settings.only && !settings.only.includes(engine) || settings.exclude?.includes(engine))) return
+  const result = fixContent(path, text, engine ? { ...settings, only: [engine] } : settings)
+  if (result.changed && (!ruleId || result.appliedRules.includes(ruleId))) return result.fixed
+}
+
+export function documentation(finding: Finding) {
+  const rule = explainRule(finding.ruleId, finding.engine)
+  return { title: rule?.title ?? finding.title, summary: rule?.summary ?? finding.message,
+    fix: rule?.fix ?? finding.fix, cwe: finding.cwe ?? rule?.cwe, url: finding.url }
 }
