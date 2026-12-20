@@ -4,6 +4,25 @@ export const severities: readonly ['critical', 'high', 'medium', 'low', 'info']
 export type Severity = typeof severities[number]
 export const VERSION: string
 
+export const complianceFrameworks: readonly ['soc2', 'iso27001', 'hipaa', 'pci']
+export type ComplianceFramework = typeof complianceFrameworks[number]
+export type ComplianceControls = Record<ComplianceFramework, string[]>
+
+export interface ComplianceControlSummary {
+  id: string
+  name: string
+  checkedEngines: EngineName[]
+  status: 'PASS' | 'FAIL'
+  activeFindings: number
+  suppressedFindings: number
+}
+
+export interface ComplianceFrameworkSummary {
+  framework: ComplianceFramework
+  name: string
+  controls: ComplianceControlSummary[]
+}
+
 export interface RuleInfo {
   id: string
   engine: EngineName
@@ -14,6 +33,7 @@ export interface RuleInfo {
   fix: string
   url: string
   cwe?: string
+  compliance?: ComplianceControls
 }
 
 export interface Finding {
@@ -30,6 +50,7 @@ export interface Finding {
   url: string
   category: string
   cwe?: string
+  compliance?: ComplianceControls
   fingerprint: string
   suppressed?: { reason: string; expires?: string; expired?: boolean }
 }
@@ -53,6 +74,8 @@ export interface ScanResult {
   summary: Record<Severity | 'total', number>
   suppressedCount: number
   parseError?: string
+  checkedEngines?: EngineName[]
+  disabledRules?: readonly string[]
 }
 
 export interface FixResult {
@@ -68,3 +91,5 @@ export function fixContent(filePath: string, content: string, options?: ScanOpti
 export function explainRule(id: string, engine?: EngineName): RuleInfo | undefined
 export function listRules(filters?: { engine?: EngineName; severity?: Severity }): RuleInfo[]
 export function isSuppressed(finding: Finding): boolean
+export function complianceForRule(engine: EngineName, ruleId: string): ComplianceControls
+export function summarizeCompliance(result: ScanResult, frameworks?: readonly ComplianceFramework[]): ComplianceFrameworkSummary[]

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
 import { autofix, shouldScan, workspacePattern, type Settings } from './analyzer.ts'
-import { diagnostics, hover, QuickFixes, replacement } from './diagnostics.ts'
+import { complianceLabels, diagnostics, hover, QuickFixes, replacement } from './diagnostics.ts'
 import { canonicalEngines, loadPolicy, policyPattern, type ProjectPolicy } from './project-config.ts'
 import { listRules } from './vendor/borea-core.js'
 
@@ -141,7 +141,9 @@ export function activate(context: vscode.ExtensionContext) {
     commands.registerCommand('borea.showRuleCatalog', async () => {
       const choice = await window.showQuickPick(listRules().map(rule => ({
         label: `${rule.engine}/${rule.id}: ${rule.title}`,
-        description: rule.severity, detail: rule.summary, url: rule.url,
+        description: [rule.severity, rule.cwe, ...complianceLabels(rule.compliance)].filter(Boolean).join(' · '),
+        detail: `${rule.summary} · Fix: ${rule.fix}`,
+        url: rule.url,
       })), { placeHolder: 'Select a rule to open its documentation', matchOnDescription: true, matchOnDetail: true })
       if (choice) await vscode.env.openExternal(vscode.Uri.parse(choice.url))
     }),

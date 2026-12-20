@@ -1,6 +1,22 @@
 import * as vscode from 'vscode'
 import { analyze, autofix, documentation, type Settings } from './analyzer.ts'
-import type { Finding } from './vendor/borea-core.js'
+import { complianceFrameworks, type ComplianceControls, type ComplianceFramework, type Finding } from './vendor/borea-core.js'
+
+const frameworkLabels: Record<ComplianceFramework, string> = {
+  soc2: 'SOC 2',
+  iso27001: 'ISO 27001',
+  hipaa: 'HIPAA',
+  pci: 'PCI DSS 4.0',
+}
+
+export function complianceLabels(controls?: ComplianceControls): string[] {
+  const labels: string[] = []
+  if (controls) for (const framework of complianceFrameworks) {
+    const ids = controls[framework]
+    if (ids.length) labels.push(`${frameworkLabels[framework]}: ${ids.join(', ')}`)
+  }
+  return labels
+}
 
 const severity = {
   critical: vscode.DiagnosticSeverity.Error,
@@ -44,6 +60,14 @@ export function hover(issues: readonly vscode.Diagnostic[], line: number): vscod
     if (rule.cwe) {
       md.appendMarkdown('\n\n**CWE:** ')
       md.appendText(rule.cwe)
+    }
+    const controls = complianceLabels(finding.compliance)
+    if (controls.length) {
+      md.appendMarkdown('\n\n**Compliance controls**\n')
+      for (const control of controls) {
+        md.appendMarkdown('\n- ')
+        md.appendText(control)
+      }
     }
     const homepage = `https://${finding.engine.toLowerCase()}.borean.dev/`
     md.appendMarkdown(`\n\n[${finding.engine} documentation](${homepage})`)

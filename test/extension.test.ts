@@ -69,7 +69,7 @@ const current = document('/project/init.sql', index)
 const disk = new Map<string, string>()
 const config = new Map<string, unknown>()
 const warnings: string[] = []
-let catalog: { label: string; url: string }[] = []
+let catalog: { label: string; description: string; detail: string; url: string }[] = []
 let external = ''
 mock.module('vscode', () => ({
   Position,
@@ -227,6 +227,10 @@ test('activation combines workspace policy, diagnostics, unsaved edits, hover, c
   const rule = explainRule('DDLWatch/DW001')!
   const hover = events.hover().provideHover(current, new Position(0, 0)).contents[0].value
   for (const value of ['DDLWatch/DW001', 'critical', rule.summary, rule.fix, 'https://ddlwatch.borean.dev/']) expect(hover).toContain(value)
+  for (const framework of ['SOC 2:', 'ISO 27001:', 'HIPAA:', 'PCI DSS 4.0:']) expect(hover).toContain(framework)
+  for (const ids of Object.values(rule.compliance!)) for (const id of ids) {
+    expect(hover.replaceAll('\\', '')).toContain(id)
+  }
   expect(events.hover().provideHover(current, new Position(1, 0))).toBeUndefined()
 
   current.text = 'SELECT 1;'
@@ -274,6 +278,12 @@ test('activation combines workspace policy, diagnostics, unsaved edits, hover, c
   await events['borea.showRuleCatalog']()
   expect(catalog).toHaveLength(389)
   expect(new Set(catalog.map(item => item.label.split('/')[0])).size).toBe(27)
+  const nginxRule = explainRule('NG007', 'NginxSec')!
+  const item = catalog.find(entry => entry.label.startsWith('NginxSec/NG007:'))!
+  for (const framework of ['SOC 2:', 'ISO 27001:', 'HIPAA:', 'PCI DSS 4.0:']) expect(item.description).toContain(framework)
+  for (const ids of Object.values(nginxRule.compliance!)) for (const id of ids) expect(item.description).toContain(id)
+  expect(item.detail).toContain(nginxRule.summary)
+  expect(item.detail).toContain(nginxRule.fix)
   expect(external).toBe('https://nginxsec.borean.dev/')
   config.set('enabled', false)
   await events.config({ affectsConfiguration: () => true })
