@@ -11,6 +11,7 @@ const filePatterns = [
   '*.html', '*.htm', '*.zone', '*.timer', '.env*', '*dockerfile*', '*cron*', '_headers', '*.headers',
   '*.toml', '*.txt', '*.md', '*.csp', '*.cors', '*.jwt', '*.oauth', '*.proto', 'go.sum', 'cargo.lock',
   'yarn.lock', 'poetry.lock', 'gemfile.lock', 'composer.lock', '*.[cm][jt]s', '*.[jt]s', '*.[jt]sx', '*.py', '*.go',
+  'readme.md', 'agents.md', 'claude.md', '.cursorrules', '.cursor/rules/*.mdc', '.github/copilot-instructions.md',
 ]
 export const workspacePattern = `**/{${filePatterns.map(pattern => pattern.replace(/\[[a-z]+\]|[a-z]/g, part => {
   const chars = part.startsWith('[') ? part.slice(1, -1) : part

@@ -2,18 +2,22 @@ import * as vscode from 'vscode'
 import { analyze, autofix, documentation, type Settings } from './analyzer.ts'
 import { complianceFrameworks, type ComplianceControls, type ComplianceFramework, type Finding } from './vendor/borea-core.js'
 
-const frameworkLabels: Record<ComplianceFramework, string> = {
-  soc2: 'SOC 2',
-  iso27001: 'ISO 27001',
-  hipaa: 'HIPAA',
-  pci: 'PCI DSS 4.0',
+const frameworks: Record<ComplianceFramework, readonly [keyof ComplianceControls, string]> = {
+  soc2: ['soc2', 'SOC 2'],
+  iso27001: ['iso27001', 'ISO 27001'],
+  hipaa: ['hipaa', 'HIPAA'],
+  pci: ['pci', 'PCI DSS 4.0'],
+  'owasp-llm': ['owaspLlm', 'OWASP LLM 2025'],
+  'mitre-atlas': ['mitreAtlas', 'MITRE ATLAS'],
+  avid: ['avid', 'AVID'],
 }
 
 export function complianceLabels(controls?: ComplianceControls): string[] {
   const labels: string[] = []
   if (controls) for (const framework of complianceFrameworks) {
-    const ids = controls[framework]
-    if (ids.length) labels.push(`${frameworkLabels[framework]}: ${ids.join(', ')}`)
+    const [key, label] = frameworks[framework]
+    const ids = controls[key]
+    if (ids?.length) labels.push(`${label}: ${ids.join(', ')}`)
   }
   return labels
 }
@@ -63,7 +67,7 @@ export function hover(issues: readonly vscode.Diagnostic[], line: number): vscod
     }
     const controls = complianceLabels(finding.compliance)
     if (controls.length) {
-      md.appendMarkdown('\n\n**Compliance controls**\n')
+      md.appendMarkdown('\n\n**Compliance controls and taxonomy tags**\n')
       for (const control of controls) {
         md.appendMarkdown('\n- ')
         md.appendText(control)

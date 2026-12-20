@@ -2,11 +2,32 @@ export const engineNames: readonly EngineName[]
 export type EngineName = string
 export const severities: readonly ['critical', 'high', 'medium', 'low', 'info']
 export type Severity = typeof severities[number]
+export type Threshold = Severity | 'none'
 export const VERSION: string
 
-export const complianceFrameworks: readonly ['soc2', 'iso27001', 'hipaa', 'pci']
+type TraditionalFrameworks = readonly ['soc2', 'iso27001', 'hipaa', 'pci']
+export const complianceFrameworks: readonly [...TraditionalFrameworks, 'owasp-llm', 'mitre-atlas', 'avid']
 export type ComplianceFramework = typeof complianceFrameworks[number]
-export type ComplianceControls = Record<ComplianceFramework, string[]>
+export type ComplianceControls = Record<TraditionalFrameworks[number], string[]> & {
+  owaspLlm?: string[]
+  mitreAtlas?: string[]
+  avid?: string[]
+}
+
+interface Profile {
+  only: readonly EngineName[]
+  threshold?: Threshold
+  compliance?: readonly ComplianceFramework[]
+}
+
+export const profiles: {
+  readonly fast: { readonly only: readonly EngineName[]; readonly threshold: 'high' }
+  readonly agent: { readonly only: readonly EngineName[]; readonly threshold: 'high' }
+  readonly compliance: { readonly only: readonly EngineName[]; readonly compliance: TraditionalFrameworks }
+  readonly strict: { readonly only: readonly EngineName[]; readonly threshold: 'low' }
+}
+export const profileNames: readonly (keyof typeof profiles)[]
+export function parseProfile(value: string): Profile
 
 export interface ComplianceControlSummary {
   id: string

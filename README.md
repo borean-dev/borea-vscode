@@ -1,21 +1,21 @@
 # Borea Inline Guard
 
-Borea checks infrastructure, database migrations, application settings and dependencies in VS Code, Cursor, Windsurf, and VSCodium. Scans run locally. Version 2.1.0 uses the same 27-engine core and 389-rule catalog as the Borea CLI. The editor runs the 25 static engines; SpecDiff and ProtoDiff are for comparing revisions in the CLI.
+Borea checks infrastructure, database migrations, application settings, dependencies, and repository instructions in VS Code, Cursor, Windsurf, and VSCodium. Scans run locally. Version 2.2.0 uses the same 27-engine core and 395-rule catalog as the Borea CLI. The editor runs the 25 static engines; SpecDiff and ProtoDiff compare revisions in the CLI.
 
 ## Install
 
 - **Open VSX (Cursor, Windsurf, VSCodium, Antigravity):** [open-vsx.org/extension/borean-dev/borea-inline-guard](https://open-vsx.org/extension/borean-dev/borea-inline-guard)
-- **VS Code (.vsix):** Download `borea-inline-guard-2.1.0.vsix` from [GitHub Releases](https://github.com/borean-dev/borea-vscode/releases) and run **Extensions: Install from VSIX**.
-- **CLI, GitHub Action & Unified MCP Server:** `brew install borean-dev/tap/borea` ([borean-dev/borea](https://github.com/borean-dev/borea)) | [27-Engine Browser Workbench](https://borean.dev/devsecops/) | [389-Rule Encyclopedia](https://borean.dev/devsecops/rules/)
+- **VS Code (.vsix):** Download `borea-inline-guard-2.2.0.vsix` from [GitHub Releases](https://github.com/borean-dev/borea-vscode/releases) and run **Extensions: Install from VSIX**.
+- **CLI, GitHub Action, and MCP server:** `brew install borean-dev/tap/borea` ([borean-dev/borea](https://github.com/borean-dev/borea)) | [Browser workbench](https://borean.dev/devsecops/) | [Rule reference](https://borean.dev/devsecops/rules/)
 
 ## Scan and review
 
-Borea checks supported files when you open or save them and shortly after you edit them. Open **Problems** to see findings or hover over a marked line for the rule summary, severity, fix guidance, CWE when available, documentation, and mapped SOC 2, ISO 27001, HIPAA, and PCI DSS 4.0 controls. Control mappings help you review findings against a framework; they do not attest to compliance.
+Borea checks supported files when you open or save them and shortly after you edit them. Open **Problems** to see findings or hover over a marked line for the rule summary, severity, fix guidance, CWE when available, and documentation. Hover also shows any mapped SOC 2, ISO 27001, HIPAA, and PCI DSS 4.0 controls and OWASP LLM 2025, MITRE ATLAS, and AVID tags. These mappings help you classify findings; they do not attest to compliance.
 
 - **Borea: Scan Current File** checks the active editor, including unsaved changes.
 - **Borea: Scan Workspace** also checks closed files. It skips `.git`, `node_modules`, `build`, `dist` and `.next` directories. The status bar shows the active finding count. Select it to scan again.
 - **Borea: Fix Current File** applies available core fixes to the active editor. Review the changes before saving.
-- **Borea: Show Rule Catalog** lists all 389 rules with severity, fix guidance, CWE when available, and searchable control IDs. Select a rule to open its documentation.
+- **Borea: Show Rule Catalog** lists all 395 rules with severity, fix guidance, CWE when available, and searchable control IDs and taxonomy tags. Select a rule to open its documentation.
 
 On a finding, **Fix with Borea** is available when the core can fix the rule. **Ignore on this line** adds an inline waiver where the file format supports comments. For example, `# borea-ignore: NG007 -- reviewed` goes directly above an Nginx directive. Use project policy or a baseline in strict JSON and other formats without suitable comments.
 
@@ -26,7 +26,8 @@ On a finding, **Fix with Borea** is available when the core can fix the rule. **
 | Terraform, CloudFormation, IAM policy JSON, Terraform plans | Network access, bucket policy, permissions, destructive changes |
 | GitHub Actions, Kubernetes YAML, Dockerfiles | Workflow configuration, workloads, RBAC, network policy |
 | SQL and PostgreSQL config | Blocking migrations, roles, authentication |
-| MCP config, tools, prompts and application code | MCP, LLM and webhook configuration |
+| MCP config, tools, prompts and application code | MCP, LLM and webhook configuration, including terminal escapes, encoded directives, and look-alike names in MCP metadata (MG015, MG016, MG017) |
+| `README.md`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/*.mdc`, `.github/copilot-instructions.md` | Clone-and-Pwn prompt injection, including policy overrides, risky image links, and hidden instructions (LG015, LG016, LG017) |
 | Nginx, header files, OAuth client config and JWT config | HTTP security headers, CORS, OAuth and JWT settings |
 | HTML, SBOMs and dependency lockfiles | Subresource integrity, reported vulnerabilities and licenses |
 | Certificates, DNS zones, cron, timers and dotenv | Certificate issues, mail authentication, schedules and exposed secrets |

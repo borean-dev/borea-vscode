@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+
+- Sync with the Borea CLI 2.2.0 core and its 395-rule catalog.
+- Check repository instruction files for Clone-and-Pwn prompt injection (LG015, LG016, LG017).
+- Flag terminal escapes, encoded directives, and look-alike names in MCP metadata (MG015, MG016, MG017).
+- Show OWASP LLM 2025, MITRE ATLAS, and AVID tags alongside compliance controls on hover and in the rule catalog.
+
 ## 2.1.0
 
 - Sync the editor with the Borea CLI 2.1.0 core.
