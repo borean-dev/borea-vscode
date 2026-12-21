@@ -284,10 +284,10 @@ test('activation combines workspace policy, diagnostics, unsaved edits, hover, c
   config.set('useProjectConfig', false)
   config.set('disabledEngines', [])
   await events.config({ affectsConfiguration: () => true })
-  expect(issues.get(cursorPath)?.map(issue => issue.code.value)).toEqual(['LLMGate/LG015'])
+  expect(issues.get(cursorPath)?.map(issue => issue.code.value)).toEqual(['LLMGate/LG015', 'SkillGuard/SK005'])
   const instructions = document('/project/AGENTS.md', puzzleDirective)
   events.open(instructions)
-  expect(issues.get(instructions.uri.path)?.map(issue => issue.code.value)).toEqual(['LLMGate/LG015'])
+  expect(issues.get(instructions.uri.path)?.map(issue => issue.code.value)).toEqual(['LLMGate/LG015', 'SkillGuard/SK005'])
   const instructionHover = events.hover().provideHover(instructions, new Position(2, 0)).contents[0].value
   for (const tag of taxonomy) expect(instructionHover).toContain(tag)
   expect(instructionHover).toContain('SOC 2:')
@@ -302,8 +302,8 @@ test('activation combines workspace policy, diagnostics, unsaved edits, hover, c
   expect(current.text).toBe(nginx.replace('on;', 'off;'))
   expect(issues.has(current.uri.path)).toBe(false)
   await events['borea.showRuleCatalog']()
-  expect(catalog).toHaveLength(395)
-  expect(new Set(catalog.map(item => item.label.split('/')[0])).size).toBe(27)
+  expect(catalog).toHaveLength(405)
+  expect(new Set(catalog.map(item => item.label.split('/')[0])).size).toBe(28)
   const nginxRule = explainRule('NG007', 'NginxSec')!
   const item = catalog.find(entry => entry.label.startsWith('NginxSec/NG007:'))!
   for (const framework of ['SOC 2:', 'ISO 27001:', 'HIPAA:', 'PCI DSS 4.0:']) expect(item.description).toContain(framework)
