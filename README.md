@@ -1,11 +1,11 @@
 # Borea Inline Guard
 
-Borea checks infrastructure, database migrations, application settings, dependencies, and repository instructions in VS Code, Cursor, Windsurf, and VSCodium. Scans run locally. Version 2.2.0 uses the same 27-engine core and 395-rule catalog as the Borea CLI. The editor runs the 25 static engines; SpecDiff and ProtoDiff compare revisions in the CLI.
+Borea checks infrastructure, database migrations, application settings, dependencies, and repository instructions in VS Code, Cursor, Windsurf, and VSCodium. Scans run locally. Version 2.3.0 uses the same 27-engine core and 395-rule catalog as the Borea CLI. The editor runs the 25 static engines; SpecDiff and ProtoDiff compare revisions in the CLI.
 
 ## Install
 
 - **Open VSX (Cursor, Windsurf, VSCodium, Antigravity):** [open-vsx.org/extension/borean-dev/borea-inline-guard](https://open-vsx.org/extension/borean-dev/borea-inline-guard)
-- **VS Code (.vsix):** Download `borea-inline-guard-2.2.0.vsix` from [GitHub Releases](https://github.com/borean-dev/borea-vscode/releases) and run **Extensions: Install from VSIX**.
+- **VS Code (.vsix):** Download `borea-inline-guard-2.3.0.vsix` from [GitHub Releases](https://github.com/borean-dev/borea-vscode/releases) and run **Extensions: Install from VSIX**.
 - **CLI, GitHub Action, and MCP server:** `brew install borean-dev/tap/borea` ([borean-dev/borea](https://github.com/borean-dev/borea)) | [Browser workbench](https://borean.dev/devsecops/) | [Rule reference](https://borean.dev/devsecops/rules/)
 
 ## Scan and review
