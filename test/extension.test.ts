@@ -302,7 +302,7 @@ test('activation combines workspace policy, diagnostics, unsaved edits, hover, c
   expect(current.text).toBe(nginx.replace('on;', 'off;'))
   expect(issues.has(current.uri.path)).toBe(false)
   await events['borea.showRuleCatalog']()
-  expect(catalog).toHaveLength(415)
+  expect(catalog).toHaveLength(418)
   expect(new Set(catalog.map(item => item.label.split('/')[0])).size).toBe(29)
   const nginxRule = explainRule('NG007', 'NginxSec')!
   const item = catalog.find(entry => entry.label.startsWith('NginxSec/NG007:'))!
